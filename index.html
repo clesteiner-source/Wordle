@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wordle-Geschenke</title>
+<meta name="claude:search" content="Weihnachtliches Wortratespiel im Stil von Wordle auf Deutsch. Man wählt ein Geschenk, errät nacheinander zwei Wörter mit beliebig vielen Versuchen und packt danach das Geschenk aus. Rotes Geschenkpapier, grüne und lila Buchstabenfelder.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--red:#a3182d;--dark:#7d0f20;--paper:#fff;--ink:#2a1419;--ok:#17713f;--near:#7a3fc0;--no:#6f666a;--key:#f3dfe2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:#fff;font:500 17px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.05;font-weight:600;margin:0}
+[hidden]{display:none!important}
+main{max-width:520px;height:100%;margin:auto;padding:16px}
+.big{background:#fff;color:var(--dark);border-radius:14px;padding:13px 24px;font-weight:600;font-size:18px}
+.link{background:none;text-decoration:underline;min-height:44px;padding:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#start{display:flex;flex-direction:column;justify-content:center;gap:28px;text-align:center}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#list button{aspect-ratio:1;border-radius:12px;position:relative;display:grid;place-items:center;box-shadow:0 8px 0 #5d0a17;
+background:linear-gradient(#fff,#fff) 50% 0/22px 100% no-repeat,linear-gradient(#fff,#fff) 0 50%/100% 22px no-repeat,var(--c)}
+#list span{background:#fff;color:var(--ink);padding:8px 18px;border-radius:8px;font-size:22px;font-weight:600;box-shadow:0 2px 0 #0003}
+
+#game{display:flex;flex-direction:column;gap:10px;padding:12px 8px}
+#game header{text-align:center}
+#game h1{font-size:30px}
+#board{flex:1;overflow-y:auto;background:var(--paper);border-radius:16px;padding:14px;color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,54px));justify-content:center;gap:6px;margin-bottom:6px}
+.row i{font-style:normal;font-weight:600;font-size:26px;aspect-ratio:1;display:grid;place-items:center;border:2px solid #d9c6ca;border-radius:8px}
+.row i.f{border-color:var(--ink)}
+.row i.ok,.row i.near,.row i.no{color:#fff;border-color:transparent}
+.ok{background:var(--ok)!important;color:#fff}.near{background:var(--near)!important;color:#fff}.no{background:var(--no)!important;color:#fff}
+.new i{animation:pop .35s both;animation-delay:calc(var(--i)*.12s)}
+@keyframes pop{from{transform:rotateX(90deg)}}
+#msg{min-height:24px;text-align:center}
+#next{align-self:center;margin-bottom:20px}
+#keys div{display:flex;gap:4px;margin-bottom:6px;justify-content:center}
+#keys button{flex:1;height:50px;padding:0;border-radius:6px;background:var(--key);color:var(--ink);font-weight:600}
+#keys .no,#keys .ok,#keys .near{color:#fff}
+#keys .w{flex:1.9;font-size:15px}
+
+#gift{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+#gift svg{overflow:visible;width:min(280px,70vw)}
+#lid{animation:lid .8s .2s cubic-bezier(.3,1.5,.5,1) both;transform-origin:200px 110px}
+@keyframes lid{from{transform:translate(20px,62px) rotate(14deg)}}
+#what{background:#fff;color:var(--ink);border-radius:14px;padding:18px 26px;font-size:clamp(22px,6vw,28px);line-height:1.25;text-wrap:balance;font-weight:600;animation:up .6s .7s both}
+@keyframes up{from{opacity:0;transform:translateY(40px)}}
+#test{position:fixed;width:84px;line-height:1.1;left:8px;top:8px;background:#0006;border-radius:8px;padding:0 10px;min-height:44px;font-size:14px}
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>Wer packt aus?</h1>
+  <div id="list"></div>
+</main>
+
+<main id="game" hidden>
+  <header><h1 id="name"></h1><div id="step"></div></header>
+  <div id="board" aria-live="polite"></div>
+  <div id="msg" role="status"></div>
+  <button id="next" class="big"></button>
+  <div id="keys"></div>
+</main>
+
+<main id="gift" hidden>
+  <svg viewBox="0 0 240 220" aria-hidden="true">
+    <path d="M30 105h180v100a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#17713f"/>
+    <path d="M150 105h60v100a8 8 0 0 1-8 8h-52z" fill="#105a31"/>
+    <path d="M30 105h180v14H30z" fill="#0b4123"/>
+    <path d="M106 105h28v108h-28z" fill="#fff"/>
+    <g id="lid"><g transform="translate(-8 -34) rotate(-12 120 95)">
+      <path d="M20 78h200v32H20z" fill="#1d8a4e"/><path d="M106 78h28v32h-28z" fill="#fff"/>
+      <path d="M120 78C70 82 62 34 88 36c18 2 28 26 32 42zM120 78c50 4 58-44 32-42-18 2-28 26-32 42z" fill="#fff"/>
+      <circle cx="120" cy="76" r="10" fill="#e9d5da"/></g></g>
+  </svg>
+  <h1 id="wish"></h1>
+  <div id="what"></div>
+  <button id="again" class="link">Nochmal spielen</button>
+</main>
+<button id="test" hidden>Test: lösen</button>
+
+<script>
+{
+// Namen und Wörter, verschlüsselt, damit man sie im Quelltext nicht sofort lesen kann
+const DATA = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('W3siaWQiOiAibWFtYSIsICJuYW1lIjogIk1hbWEiLCAid29yZHMiOiBbIkNhc2EiLCAiRmlsbSJdLCAidGV4dCI6ICJGaWxtIGltIENhc2EifSwgeyJpZCI6ICJwYXBhIiwgIm5hbWUiOiAiUGFwYSIsICJ3b3JkcyI6IFsiV2FubmVyIiwgIkNsdWIiXSwgInRleHQiOiAiQ2x1YiBpbSBXYW5uZXIgc2NoYXVlbiJ9LCB7ImlkIjogImpha29iIiwgIm5hbWUiOiAiSmFrb2IiLCAid29yZHMiOiBbIkTDtm5lciIsICJmZXR6ZW4iXSwgInRleHQiOiAiRMO2bmVyIGZldHplbiJ9LCB7ImlkIjogImZlbGkiLCAibmFtZSI6ICJGZWxpIiwgIndvcmRzIjogWyJHZWxhdG8iLCAiRXNzZW4iXSwgInRleHQiOiAiRWlzLUVzc2VuOiA2IEt1Z2VsbiwgdmVydGVpbHQgd2llIGR1IHdpbGxzdC4gQWxzbyBtYWwgMywgbWFsIDIsIG1hbCAxIG9kZXIgNiBhdWYgZWlubWFsPyJ9XQ=='), c => c.charCodeAt(0))));
+const $ = id => document.getElementById(id);
+const COL = ['#17713f', '#7a3fc0', '#2a5d9c', '#d8405a'];
+const TEST = !location.hostname.endsWith('github.io') || location.search.includes('test');
+let P, st, cur = '', fresh = -1;
+
+const key = () => 'wordle-geschenk-' + P.id;
+const save = () => { try { localStorage.setItem(key(), JSON.stringify(st)); } catch {} };
+const load = () => { try { return JSON.parse(localStorage.getItem(key())); } catch {} };
+const word = () => P.words[st.w].toUpperCase();
+const solved = () => st.g.at(-1) === word();
+const show = id => ['start', 'game', 'gift'].forEach(x => $(x).hidden = x !== id);
+
+function score(guess, sol) {
+  const r = Array(sol.length).fill('no'), rest = [...sol];
+  [...guess].forEach((c, i) => { if (c === sol[i]) { r[i] = 'ok'; rest[i] = null; } });
+  [...guess].forEach((c, i) => {
+    const j = rest.indexOf(c);
+    if (r[i] === 'no' && j >= 0) { r[i] = 'near'; rest[j] = null; }
+  });
+  return r;
+}
+
+function draw(msg = '') {
+  $('test').hidden = !TEST || !P || st.done || solved();
+  if (st.done) {
+    $('wish').textContent = `Frohe Weihnachten, ${P.name}!`;
+    $('what').textContent = P.text;
+    return show('gift');
+  }
+  show('game');
+  const W = word(), n = W.length, won = solved(), best = {}, rank = { no: 1, near: 2, ok: 3 };
+  $('name').textContent = P.name;
+  $('step').textContent = `Wort ${st.w + 1} von 2, ${n} Buchstaben`;
+  const rows = Math.max(6, st.g.length + (won ? 0 : 1));
+  let h = '';
+  for (let r = 0; r < rows; r++) {
+    const g = st.g[r], t = g || (r === st.g.length && !won ? cur : ''), s = g && score(g, W);
+    h += `<div class="row${r === fresh ? ' new' : ''}" style="--n:${n}">`;
+    for (let i = 0; i < n; i++) {
+      h += `<i style="--i:${i}" class="${s ? s[i] : t[i] ? 'f' : ''}">${t[i] || ''}</i>`;
+      if (s && rank[s[i]] > (rank[best[t[i]]] || 0)) best[t[i]] = s[i];
+    }
+    h += '</div>';
+  }
+  $('board').innerHTML = h;
+  const row = $('board').children[Math.min(st.g.length, rows - 1)];
+  if (st.g.length > 4) row.scrollIntoView({ block: 'nearest' });
+  document.querySelectorAll('#keys button').forEach(b => { if (!b.classList.contains('w')) b.className = best[b.dataset.k] || ''; });
+  $('msg').textContent = won ? 'Richtig!' : msg || 'Grün: passt. Lila: andere Stelle.';
+  $('keys').hidden = won;
+  $('next').hidden = !won;
+  $('next').textContent = st.w ? 'Geschenk öffnen' : 'Weiter zu Wort 2';
+  fresh = -1;
+}
+
+function press(k) {
+  if (!P || st.done || solved()) return;
+  if (k === 'ENTER') {
+    if (cur.length < word().length) return draw('Da fehlen noch Buchstaben.');
+    fresh = st.g.length; st.g.push(cur); cur = ''; save();
+  } else if (k === 'BACKSPACE') cur = cur.slice(0, -1);
+  else if (/^[A-ZÄÖÜ]$/.test(k) && cur.length < word().length) cur += k;
+  else return;
+  draw();
+}
+
+function route() {
+  P = DATA.find(p => p.id === location.hash.slice(1).toLowerCase());
+  cur = '';
+  if (!P) { $('test').hidden = true; return show('start'); }
+  st = load() || { w: 0, g: [], done: false };
+  draw();
+}
+
+$('list').innerHTML = DATA.map((p, i) => `<button data-id="${p.id}" style="--c:${COL[i]}"><span>${p.name}</span></button>`).join('');
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) { location.hash = b.dataset.id; route(); } };
+$('keys').innerHTML = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', '>YXCVBNM<'].map(r => '<div>' + [...r].map(c =>
+  c === '>' ? '<button class="w" data-k="ENTER">Prüfen</button>' :
+  c === '<' ? '<button class="w" data-k="BACKSPACE" aria-label="Löschen">⌫</button>' :
+  `<button data-k="${c}">${c}</button>`).join('') + '</div>').join('');
+$('keys').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); press(b.dataset.k); } };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || (e.key === 'Enter' && e.target.closest('button'))) return;
+  press(e.key.toUpperCase());
+});
+$('next').onclick = () => { if (st.w) st.done = true; else { st.w = 1; st.g = []; } save(); draw(); };
+$('again').onclick = () => { st = { w: 0, g: [], done: false }; save(); draw(); };
+$('test').onclick = () => { cur = word(); press('ENTER'); };
+addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
